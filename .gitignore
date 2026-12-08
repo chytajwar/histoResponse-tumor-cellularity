@@ -1,0 +1,27 @@
+# full dataset and generated results: see README for how to obtain/regenerate
+dataset/
+results/
+
+# model weights and large archives: retrained by the code, or attach to a GitHub Release
+*.pt
+*.pth
+*.zip
+*.rar
+
+# raw patch images, except the small sample set checked into the repo
+*.tif
+!sample_data/patches/*.tif
+
+# python / jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# logs, OS files, env
+*.log
+.DS_Store
+Thumbs.db
+venv/
+dip_venv/
+.venv/
+.env
