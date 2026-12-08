@@ -7,7 +7,7 @@ import torch.nn as nn
 
 MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
-GPU = 1  # which lab GPU to use
+GPU = 1  # index of the GPU to use (set to 0 if the machine has only one GPU)
 if torch.cuda.is_available():
     DEVICE = torch.device(f"cuda:{GPU}" if torch.cuda.device_count() > GPU else "cuda:0")
 else:

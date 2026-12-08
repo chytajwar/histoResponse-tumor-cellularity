@@ -5,10 +5,10 @@ import cv2
 import openpyxl
 from sklearn.model_selection import GroupShuffleSplit
 
-# paths on the server
+# paths are relative to the repository root, so run the scripts from inside code/
 BASE_DIR = os.path.abspath("..")
 DATA_DIR = os.path.join(BASE_DIR, "dataset")
-# new results go to a separate "results" folder so the old outputs folder is left untouched
+# results and cached intermediate files are written to results/
 OUT_DIR = os.path.join(BASE_DIR, "results")
 CACHE_DIR = os.path.join(OUT_DIR, "cache")
 CLINICAL_XLSX = os.path.join(DATA_DIR, "FINAL-BreastPathQ_TrainTest_Clinical_Features.xlsx")
@@ -86,6 +86,7 @@ def read_rgb(path):
     return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
 
+# DIP mask: nuclear mask from fixed digital image processing rules (no training)
 def nuclear_mask(img_rgb):
     # nuclei are the darkest structures, so Otsu on the HSV value channel
     v = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2HSV)[:, :, 2]
