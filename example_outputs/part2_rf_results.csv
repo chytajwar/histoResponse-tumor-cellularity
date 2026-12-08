@@ -1,0 +1,10 @@
+,,PK,PK,"ICC(3,1)","ICC(3,1)","ICC(2,1)","ICC(2,1)",MSE,MSE
+,,mean,std,mean,std,mean,std,mean,std
+setting,evaluation,,,,,,,,
+"10 features, stain normalized",Official validation set,0.7584,0.0045,0.5994,0.0078,0.5604,0.0068,0.056,0.0008
+"10 features, stain normalized",Leave-one-patient-out,0.7715,0.0005,0.7201,0.0013,0.7202,0.0013,0.0457,0.0001
+"10 features, stain normalized",Random 5-fold (patients mixed),0.804,0.0011,0.7752,0.001,0.7752,0.001,0.037,0.0002
+"6 mask features, stain normalized",Official validation set,0.8038,0.0019,0.7227,0.0026,0.687,0.0032,0.0408,0.0004
+"6 mask features, stain normalized",Leave-one-patient-out,0.7506,0.0004,0.6807,0.0001,0.6808,0.0001,0.0501,0.0
+"10 features, no stain normalization",Official validation set,0.8162,0.001,0.7402,0.0043,0.7047,0.0055,0.0375,0.0006
+"10 features, no stain normalization",Leave-one-patient-out,0.7825,0.0005,0.6946,0.0004,0.6947,0.0004,0.0466,0.0001
