@@ -21,6 +21,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---
-This licence covers the code in this repository only. The BreastPathQ /
-Post-NAT-BRCA data referenced in README.md is distributed separately by The
-Cancer Imaging Archive under its own Creative Commons Attribution 3.0 licence.
+This license covers the code in this repository only. The BreastPathQ patches
+referenced in README.md are distributed separately by the challenge organizers
+and were cut from the Post-NAT-BRCA collection of The Cancer Imaging Archive,
+which is released under the Creative Commons Attribution 3.0 license.
