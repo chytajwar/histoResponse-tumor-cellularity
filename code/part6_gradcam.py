@@ -84,7 +84,7 @@ def plot_examples(val, cams):
             ax[i, j + 2].imshow(cams[kind][name], cmap="jet", alpha=0.45)
         y = val.loc[val["name"] == name, "y"].values[0]
         ax[i, 0].set_ylabel(f"{name}\ncellularity = {y:.2f}")
-    titles = ["Stain normalized patch", "DIP mask (Otsu)"] + [f"Grad-CAM (absolute):\n{NICE[k]}" for k in FIGURE_MODELS]
+    titles = ["Stain normalized patch", "Otsu mask"] + [f"Grad-CAM (absolute):\n{NICE[k]}" for k in FIGURE_MODELS]
     for j, t in enumerate(titles):
         ax[0, j].set_title(t, fontsize=10)
     for a in ax.ravel():
@@ -101,7 +101,7 @@ def main():
     _, val = c.load_labels()
     names = list(val["name"])
 
-    # shuffled baseline: each patch is scored against the DIP mask of another patch
+    # shuffled baseline: each patch is scored against the Otsu mask of another patch
     rng = np.random.RandomState(c.SEED)
     order = rng.permutation(len(names))
     other = {names[order[i]]: names[order[(i + 1) % len(names)]] for i in range(len(names))}
@@ -144,8 +144,8 @@ def main():
             s = scores[scores["model"] == kind].dropna(subset=[version + "_in_mask"])
             a, b = s[version + "_in_mask"], s[version + "_in_shuffled_mask"]
             summary.append({"Grad-CAM": version, "model": NICE[kind], "mask given as input": kind in MASK_INPUT,
-                            "patches": len(s), "attention in DIP mask": a.mean(),
-                            "attention in shuffled mask": b.mean(), "DIP mask area": s["mask_area"].mean(),
+                            "patches": len(s), "attention in Otsu mask": a.mean(),
+                            "attention in shuffled mask": b.mean(), "Otsu mask area": s["mask_area"].mean(),
                             "patches above shuffled (%)": 100 * (a > b).mean(), "Wilcoxon p": wilcoxon(a, b).pvalue})
     summary = pd.DataFrame(summary)
     summary.to_csv(os.path.join(OUT, "gradcam_summary.csv"), index=False)

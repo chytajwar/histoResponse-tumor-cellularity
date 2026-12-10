@@ -35,7 +35,7 @@ def plot_labels(train, val):
     ax[1].hist(val["y"], bins=20, color="tab:orange", edgecolor="black")
     ax[1].set_title(f"Official validation set ({len(val)} patches)")
     for a in ax:
-        a.set_xlabel("Tumour cellularity")
+        a.set_xlabel("Tumor cellularity")
         a.set_ylabel("Number of patches")
     plt.tight_layout()
     plt.savefig(os.path.join(OUT, "label_distribution.png"), dpi=200)
@@ -55,7 +55,7 @@ def plot_examples(train):
         ax[i, 1].imshow(norm)
         ax[i, 2].imshow(mask, cmap="gray")
         ax[i, 0].set_ylabel(f"{row['name']}\ncellularity = {row['y']:.2f}")
-    for j, title in enumerate(["Original", "Stain normalized (Macenko)", "Nuclear mask (Otsu)"]):
+    for j, title in enumerate(["Original", "Stain normalized (Macenko)", "Otsu mask"]):
         ax[0, j].set_title(title)
     for a in ax.ravel():
         a.set_xticks([])

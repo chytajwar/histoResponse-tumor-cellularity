@@ -57,7 +57,7 @@ def mask_features(mask):
 
 def texture_features(img_rgb):
     gray = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2GRAY)
-    img8 = (gray // 32).astype(np.uint8)  # 8 grey levels
+    img8 = (gray // 32).astype(np.uint8)  # 8 gray levels
     glcm = graycomatrix(img8, distances=[1], angles=[0, np.pi / 4, np.pi / 2, 3 * np.pi / 4],
                         levels=8, symmetric=True, normed=True)
     return [float(graycoprops(glcm, p).mean()) for p in ["contrast", "homogeneity", "energy", "correlation"]]

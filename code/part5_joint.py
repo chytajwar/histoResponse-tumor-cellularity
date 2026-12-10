@@ -53,7 +53,7 @@ class JointUNet(m.UNet):
 
 
 class JointDataset(Dataset):
-    # stain normalized patch -> (DIP mask, cellularity)
+    # stain normalized patch -> (Otsu mask, cellularity)
     def __init__(self, df, train=False):
         self.names, self.y = list(df["name"]), df["y"].values.astype(np.float32)
         self.train = train
@@ -150,7 +150,7 @@ def train_one(seed, fit, held, val):
     pd.DataFrame({"name": val["name"], "slide": val["slide"], "y": val["y"], "pred": p_val}).to_csv(
         os.path.join(run_dir, "val_predictions.csv"), index=False)
 
-    # the joint model's mask on the validation set, against DIP, the part 3 U-Net and hematoxylin
+    # the joint model's mask on the validation set, against the Otsu mask, the part 3 U-Net and hematoxylin
     rows = []
     model.eval()
     if SEG_WEIGHT > 0:
@@ -189,7 +189,7 @@ def plot_curves():
                 ax[1].plot(h["epoch"], h["held_out_dice"], label=f"Seed {seed}")
     ax[0].set_ylabel("Mean squared error (held-out patients)")
     if n == 2:
-        ax[1].set_ylabel("Dice with DIP mask (held-out patients)")
+        ax[1].set_ylabel("Dice with Otsu mask (held-out patients)")
     for a in ax:
         a.set_xlabel("Epoch")
         a.legend()
@@ -209,7 +209,7 @@ def plot_examples(model, val):
             ax[i, j].set_xticks([])
             ax[i, j].set_yticks([])
         ax[i, 0].set_ylabel(f"{row['name']}\ncellularity = {row['y']:.2f}")
-    titles = ["Stain normalized patch", "DIP mask (Otsu)", "U-Net mask (part 3)", "Joint model mask"]
+    titles = ["Stain normalized patch", "Otsu mask", "U-Net mask (part 3)", "Joint model mask"]
     for j, t in enumerate(titles):
         ax[0, j].set_title(t)
     plt.tight_layout()

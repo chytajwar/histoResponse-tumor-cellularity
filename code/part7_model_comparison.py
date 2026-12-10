@@ -14,17 +14,17 @@ MODELS = {
     "Random forest (10 features)": None,
     "ResNet-18, raw patch": "part4_resnet/raw_seed{}",
     "ResNet-18, stain normalized": "part4_resnet/stain_norm_seed{}",
-    "ResNet-18, DIP mask": "part4_resnet/dip_mask_seed{}",
+    "ResNet-18, Otsu mask": "part4_resnet/dip_mask_seed{}",
     "ResNet-18, U-Net mask": "part4_resnet/unet_mask_seed{}",
-    "ResNet-18, raw patch + DIP mask": "part4_resnet/rgb_mask_seed{}",
+    "ResNet-18, raw patch + Otsu mask": "part4_resnet/rgb_mask_seed{}",
     "Joint model (mask + cellularity)": "part5_joint/joint_seed{}",
-    "Joint network, no mask loss": "part5_joint_no_seg/joint_seed{}",
+    "Joint model, no mask loss": "part5_joint_no_seg/joint_seed{}",
 }
 # pairs for the paired comparisons: (model A, model B), difference is A - B
 PAIRS = [("ResNet-18, raw patch", "Random forest (10 features)"),
-         ("ResNet-18, U-Net mask", "ResNet-18, DIP mask"),
+         ("ResNet-18, U-Net mask", "ResNet-18, Otsu mask"),
          ("Joint model (mask + cellularity)", "ResNet-18, stain normalized"),
-         ("Joint model (mask + cellularity)", "Joint network, no mask loss")]
+         ("Joint model (mask + cellularity)", "Joint model, no mask loss")]
 
 
 def load_predictions(val):

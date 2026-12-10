@@ -86,7 +86,6 @@ def read_rgb(path):
     return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
 
-# DIP mask: nuclear mask from fixed digital image processing rules (no training)
 def nuclear_mask(img_rgb):
     # nuclei are the darkest structures, so Otsu on the HSV value channel
     v = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2HSV)[:, :, 2]
@@ -148,20 +147,3 @@ def metrics(y_true, y_pred):
             "ICC(3,1)": icc(y_true, y_pred, "3,1"),
             "ICC(2,1)": icc(y_true, y_pred, "2,1"),
             "MSE": np.mean((y_true - y_pred) ** 2)}
-
-
-def bootstrap_ci(y_true, y_pred, groups, n_boot=1000, seed=SEED):
-    # resample whole slides, since patches from one slide are not independent
-    y_true, y_pred, groups = np.asarray(y_true), np.asarray(y_pred), np.asarray(groups)
-    rng = np.random.RandomState(seed)
-    ids = np.unique(groups)
-    idx_by_group = {g: np.where(groups == g)[0] for g in ids}
-    samples = []
-    for _ in range(n_boot):
-        pick = rng.choice(ids, len(ids), replace=True)
-        idx = np.concatenate([idx_by_group[g] for g in pick])
-        if len(np.unique(y_true[idx])) < 2:
-            continue
-        samples.append(metrics(y_true[idx], y_pred[idx]))
-    samples = pd.DataFrame(samples)
-    return {m: (samples[m].quantile(0.025), samples[m].quantile(0.975)) for m in samples.columns}

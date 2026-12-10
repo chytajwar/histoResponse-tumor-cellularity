@@ -28,7 +28,7 @@ LR = 1e-4
 
 
 class MaskDataset(Dataset):
-    # stain normalized patch -> DIP mask (the U-Net learns to copy the DIP mask)
+    # stain normalized patch -> Otsu mask (the U-Net learns to copy the Otsu mask)
     def __init__(self, names, train=False):
         self.names = list(names)
         self.train = train
@@ -55,7 +55,7 @@ def iou(a, b):
 
 
 def hematoxylin_mask(img_rgb):
-    # independent reference: Otsu on the hematoxylin channel from colour deconvolution
+    # independent reference: Otsu on the hematoxylin channel from color deconvolution
     h = rgb2hed(img_rgb)[:, :, 0]
     mask = (h > threshold_otsu(h)).astype(np.uint8) * 255
     kernel = np.ones((3, 3), np.uint8)
@@ -90,7 +90,7 @@ def train_unet(fit_names, held_names):
             total += loss.item() * len(x)
         train_loss = total / len(train_loader.dataset)
 
-        # Dice against the DIP mask on the 5 held-out patients, used for early stopping
+        # Dice against the Otsu mask on the 5 held-out patients, used for early stopping
         model.eval()
         scores = []
         with torch.no_grad():
@@ -150,7 +150,7 @@ def plot_history(history):
     ax[0].plot(h["epoch"], h["train_loss"])
     ax[0].set_ylabel("Training loss (cross-entropy + Dice)")
     ax[1].plot(h["epoch"], h["held_out_dice"], color="tab:orange")
-    ax[1].set_ylabel("Dice with DIP mask (held-out patients)")
+    ax[1].set_ylabel("Dice with Otsu mask (held-out patients)")
     for a in ax:
         a.set_xlabel("Epoch")
     plt.tight_layout()
@@ -169,7 +169,7 @@ def plot_examples(val):
             ax[i, j].set_xticks([])
             ax[i, j].set_yticks([])
         ax[i, 0].set_ylabel(f"{row['name']}\ncellularity = {row['y']:.2f}")
-    titles = ["Stain normalized patch", "DIP mask (Otsu)", "U-Net mask", "Hematoxylin mask (reference)"]
+    titles = ["Stain normalized patch", "Otsu mask", "U-Net mask", "Hematoxylin mask (reference)"]
     for j, t in enumerate(titles):
         ax[0, j].set_title(t)
     plt.tight_layout()
@@ -197,7 +197,7 @@ def main():
     print("saving U-Net masks for all patches")
     predict_masks(model, list(train["name"]) + list(val["name"]))
 
-    # U-Net vs DIP on the held-out patients: how well the U-Net learned to copy the DIP mask
+    # U-Net vs Otsu mask on the held-out patients: how well the U-Net learned to copy it
     rows = []
     for name in held["name"]:
         _, dip = c.load_cached(name)
@@ -220,9 +220,9 @@ def main():
     per_patch.round(4).to_csv(os.path.join(OUT, "mask_scores_validation.csv"), index=False)
 
     table = [
-        ("U-Net vs DIP mask", "Held-out patients", len(held_scores), held_scores["dice"], held_scores["iou"]),
-        ("U-Net vs DIP mask", "Official validation set", len(per_patch), per_patch["unet_vs_dip_dice"], per_patch["unet_vs_dip_iou"]),
-        ("DIP mask vs hematoxylin mask", "Official validation set", len(per_patch), per_patch["dip_vs_hem_dice"], per_patch["dip_vs_hem_iou"]),
+        ("U-Net vs Otsu mask", "Held-out patients", len(held_scores), held_scores["dice"], held_scores["iou"]),
+        ("U-Net vs Otsu mask", "Official validation set", len(per_patch), per_patch["unet_vs_dip_dice"], per_patch["unet_vs_dip_iou"]),
+        ("Otsu mask vs hematoxylin mask", "Official validation set", len(per_patch), per_patch["dip_vs_hem_dice"], per_patch["dip_vs_hem_iou"]),
         ("U-Net vs hematoxylin mask", "Official validation set", len(per_patch), per_patch["unet_vs_hem_dice"], per_patch["unet_vs_hem_iou"]),
     ]
     table = pd.DataFrame([{"comparison": a, "patches from": b, "patches": n,

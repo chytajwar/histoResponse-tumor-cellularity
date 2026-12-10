@@ -19,8 +19,8 @@ import models as m
 OUT = os.path.join(c.OUT_DIR, "part4_resnet")
 UNET_MASK_DIR = os.path.join(c.CACHE_DIR, "unet_mask")
 INPUTS = ["raw", "stain_norm", "dip_mask", "unet_mask", "rgb_mask"]
-NICE = {"raw": "Raw patch", "stain_norm": "Stain normalized", "dip_mask": "DIP mask",
-        "unet_mask": "U-Net mask", "rgb_mask": "Raw patch + DIP mask"}
+NICE = {"raw": "Raw patch", "stain_norm": "Stain normalized", "dip_mask": "Otsu mask",
+        "unet_mask": "U-Net mask", "rgb_mask": "Raw patch + Otsu mask"}
 SEEDS = [1, 2, 3]
 SIZE = 224
 BATCH_SIZE = 32
@@ -42,7 +42,7 @@ def load_input(name, img_dir, kind):
         return m.image_tensor(norm, SIZE)
     if kind == "unet_mask":
         mask = cv2.imread(os.path.join(UNET_MASK_DIR, name + ".png"), cv2.IMREAD_GRAYSCALE)
-    # masks are given to the network as a grey 3-channel image
+    # masks are given to the network as a gray 3-channel image
     return m.image_tensor(cv2.cvtColor(mask, cv2.COLOR_GRAY2RGB), SIZE)
 
 
