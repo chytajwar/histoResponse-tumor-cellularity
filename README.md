@@ -100,10 +100,11 @@ ResNet-18 downloads its ImageNet weights on first use, so Parts 4 and 6 need an 
 
 The patches and labels come from the BreastPathQ challenge (SPIE-AAPM-NCI, 2019; the Society of Photo-Optical Instrumentation Engineers, the American Association of Physicists in Medicine and the National Cancer Institute). They were cut from whole-slide images in the TCIA (The Cancer Imaging Archive) Post-NAT-BRCA collection, which is released under CC BY 3.0.
 
-- Patches and labels: the challenge release `SPIE_BreastPathQ2019_Training_Validation.zip`, shared by the AAPM at [this Box link](https://aapm.app.box.com/s/hix7nn5eswa0bkfribvk7wtxkcmebwt3). The [BreastPathQ data page](https://breastpathq.grand-challenge.org/Data/) is the official source and describes the dataset, but its own download host is no longer available, so use the Box link.
+- Training and validation patches, and the training labels: the challenge release `SPIE_BreastPathQ2019_Training_Validation.zip`, shared by the AAPM at [this Box link](https://aapm.app.box.com/s/hix7nn5eswa0bkfribvk7wtxkcmebwt3). The [BreastPathQ data page](https://breastpathq.grand-challenge.org/Data/) is the official source and describes the dataset, but its own download host is no longer available, so use the Box link.
+- Validation labels: the second challenge download, `SPIE_BreastPathQ2019_Testing.zip`, shared at [this Box link](https://aapm.app.box.com/s/xhw6oglu1nxbkbn07fqvta53k8hcebza). It holds `val_labels.csv`. The challenge test patches are in the same zip, but they come without per-patch reference scores and are not used (see Known limitations).
 - Clinical file (slide to patient mapping): [Post-NAT-BRCA on TCIA](https://www.cancerimagingarchive.net/collection/post-nat-brca/), DOI [10.7937/TCIA.2019.4YIBTJNO](https://doi.org/10.7937/TCIA.2019.4YIBTJNO). The file is named `FINAL-BreastPathQ_TrainTest_Clinical_Features.xlsx` there.
 
-Download and unzip the challenge release, then arrange the files in a `dataset/` folder next to `code/`, exactly as below. The zip unpacks into a folder named `breastpathq`; move or rename the patch folders and label files from inside it so that the names match this layout.
+Download and unzip the challenge release, then arrange the files in a `dataset/` folder next to `code/`, exactly as below. The zip unpacks into a folder named `breastpathq`; move or rename the patch folders and label files from inside it so that the names match this layout. From the Testing zip, take only `val_labels.csv` (inside `breastpathq-test/`) and save it as `dataset/validation_labels.csv`.
 
 ```
 dataset/
@@ -196,6 +197,7 @@ The Part 4 and Part 5 summaries round per-seed values before averaging, so they 
 
 ## Known limitations
 
+- The challenge also released a separate test set (patches from 27 other slides, in the Testing zip). It was not used, because the test patches came without per-patch reference scores in the files available to us. The validation set (185 patches from 6 slides) is the held-out test set, and settings were tuned only on 5 held-out training patients. The results are therefore not comparable with scores published on the challenge test set.
 - The validation set has only 6 slides (185 patches). Slides 99866, 99872 and 99873 are not in the clinical file, so their patients are unknown. Confidence intervals are wide.
 - The U-Net learns from the Otsu mask, not from hand annotations, so it can only copy that mask, including wherever the threshold marks dark non-tumor nuclei.
 - Grad-CAM maps are coarse: 7x7 for ResNet-18 and 16x16 for the joint model.
