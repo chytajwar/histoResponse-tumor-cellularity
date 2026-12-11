@@ -2,26 +2,21 @@
 dataset/
 results/
 
-# model weights and large archives: retrained by the code, or attach to a GitHub Release
+# model weights and the dataset download
 *.pt
-*.pth
 *.zip
-*.rar
 
 # raw patch images, except the small sample set checked into the repo
 *.tif
 !sample_data/patches/*.tif
 
-# python / jupyter
+# python
 __pycache__/
 *.pyc
-.ipynb_checkpoints/
 
-# logs, OS files, env
-*.log
-.DS_Store
-Thumbs.db
+# environments, credentials, system files
 venv/
 dip_venv/
-.venv/
 .env
+.DS_Store
+Thumbs.db
