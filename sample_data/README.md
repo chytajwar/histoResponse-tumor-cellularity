@@ -1,6 +1,6 @@
 # Sample data
 
-This folder holds five patches from the BreastPathQ validation set. They show the image and label format used by the code. They are not enough to run the full pipeline or to reproduce the reported results. Get the full dataset as described in the main README, which also explains how the five patches are used.
+This folder holds five patches from the BreastPathQ validation set. They show the image and label format used by the code. They are not enough to run the full pipeline or to reproduce the reported results. Get the full dataset as described in the main README.
 
 Source: BreastPathQ challenge (SPIE-AAPM-NCI, 2019; the Society of Photo-Optical Instrumentation Engineers, the American Association of Physicists in Medicine and the National Cancer Institute). The patches were cut from whole-slide images in the TCIA (The Cancer Imaging Archive) Post-NAT-BRCA collection.
 

@@ -1,3 +1,4 @@
+# Part 7: final comparison of the 8 models with bootstrap confidence intervals
 import os
 
 import numpy as np

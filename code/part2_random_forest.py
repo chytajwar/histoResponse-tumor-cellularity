@@ -1,3 +1,4 @@
+# Part 2: hand-crafted features and the random forest, with the leave-one-patient-out check
 import os
 import json
 import time

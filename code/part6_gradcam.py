@@ -1,3 +1,4 @@
+# Part 6: Grad-CAM attention of the seed 1 models, scored against the Otsu mask
 import os
 import time
 

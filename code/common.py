@@ -1,3 +1,4 @@
+# shared setup: paths, labels, patient split, stain normalization, Otsu mask, metrics
 import os
 import numpy as np
 import pandas as pd

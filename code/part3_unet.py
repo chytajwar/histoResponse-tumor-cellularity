@@ -1,3 +1,4 @@
+# Part 3: trains the U-Net to reproduce the Otsu mask and saves its predicted masks
 import os
 import json
 import time

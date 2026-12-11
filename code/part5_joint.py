@@ -1,3 +1,4 @@
+# Part 5: trains the joint model, mask and cellularity; --no-seg drops the mask loss
 import os
 import sys
 import json

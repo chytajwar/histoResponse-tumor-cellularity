@@ -1,3 +1,4 @@
+# Part 4: trains ResNet-18 on the five input types, three seeds each
 import os
 import json
 import time

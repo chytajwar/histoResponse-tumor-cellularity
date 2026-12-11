@@ -1,3 +1,4 @@
+# Part 1: stain normalizes every patch, builds the Otsu mask and caches both
 import os
 import json
 from multiprocessing import Pool

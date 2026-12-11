@@ -1,3 +1,4 @@
+# shared model pieces: U-Net, ResNet-18 builder, device choice, seeding, tensor helpers
 import random
 
 import numpy as np

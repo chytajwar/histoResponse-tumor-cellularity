@@ -12,30 +12,37 @@ Given a 512x512 patch of post-treatment breast tissue, estimate how much live tu
 
 A joint model that predicts cellularity and a nuclear mask together is also trained. It is compared with the same network trained on cellularity alone, and Grad-CAM is applied to it as well.
 
-## Terms used
+## Model architecture
+
+Pipeline: patch → preprocessing (normalized patch and Otsu mask, cached) → (a) hand-crafted features → random forest, (b) U-Net → U-Net mask, which becomes one of the ResNet-18 inputs, (c) ResNet-18 on five input types, (d) joint model → Grad-CAM on the seed 1 ResNet-18 and joint models → Part 7 comparison of all 8 models on the validation set.
+
+1. **Preprocessing.** Macenko stain normalization, then an Otsu threshold on the HSV value channel with 3x3 opening and closing.
+2. **Random forest.** 10 features: 6 from the Otsu mask (nuclear count, total area, density, mean nucleus size, size spread, nuclear to background ratio) and 4 gray-level co-occurrence features (contrast, homogeneity, energy, correlation). Trees, depth and minimum leaf size come from a grid of 7 settings, chosen on the held-out patients.
+3. **U-Net.** Four encoder stages of two 3x3 convolutions with batch normalization and ReLU, 32 to 256 channels, a 512-channel bottleneck, a transposed-convolution decoder with skip connections, a 1x1 output convolution. Input 256x256, target the Otsu mask, loss binary cross-entropy plus Dice.
+4. **ResNet-18.** ImageNet weights, last layer replaced by one linear unit with a sigmoid, input 224x224. For the raw patch plus Otsu mask the first convolution takes four channels, the fourth filter initialized from the mean of the RGB filters.
+5. **Joint model.** The same U-Net with a second head on the bottleneck: global average pooling, 512 to 128 units with ReLU and dropout 0.3, then 128 to 1 with a sigmoid. Loss is the mask loss plus the cellularity mean squared error.
+6. **Training.** AdamW, learning rate 0.0001, weight decay 0.0001, halved after two epochs without improvement, at most 40 epochs. Batch size 32 for the ResNet-18, 16 for the U-Net and joint model. Augmentation is random flips and 90 degree rotations, applied to the patch and its mask together.
+
+## Terms and abbreviations
 
 These are the terms and abbreviations used in the rest of this file, in the code and in the result tables.
 
-- **Stain normalization (Macenko):** a method that rescales the colors of each slide to a common reference, so that staining differences between slides matter less.
-- **Otsu threshold:** an automatic way to choose the cut-off that separates dark nuclei from the rest of the patch.
-- **Opening and closing (morphological):** two mask clean-up operations. Opening removes small isolated white regions, closing fills small black holes inside white regions. Both use a 3x3 pixel window.
-- **Otsu mask:** a black and white image of the nuclei, made without training by an Otsu threshold on the HSV (hue, saturation, value) brightness channel followed by opening and closing. In the code and in the result folder names it is written `dip_mask`, short for digital image processing.
-- **U-Net mask:** the same kind of mask, predicted by a U-Net that was trained to copy the Otsu mask.
-- **Hematoxylin mask:** a second reference for judging the other masks, never a model input. It is an Otsu threshold on the hematoxylin channel from color deconvolution (`hematoxylin_mask` in `part3_unet.py`). Parts 3 and 5 score their masks against it, in the columns with `hem` in the name.
-- **Input types in Part 4:** what the ResNet-18 receives as its image. Raw patch, the original color image. Stain normalized patch, the same image after stain normalization. Otsu mask. U-Net mask. Raw patch + Otsu mask, the color image with the mask added as a fourth channel.
-- **Joint model:** one network with two outputs, a nuclear mask and a cellularity score. The Part 7 table names this row "Joint model (mask + cellularity)".
-- **Mask loss:** the part of the training signal that teaches the joint model to output the mask, binary cross-entropy plus Dice loss. The option `--no-seg` sets its weight to zero, which leaves the same network trained on the cellularity score only.
-- **PK (prediction probability):** the chance that two patches with different true cellularity are ranked in the right order. 0.5 is chance level and 1 is a perfect ranking. This is the metric used by the BreastPathQ challenge.
-- **ICC (intraclass correlation coefficient):** agreement between predicted and true scores. ICC(3,1) measures consistency and ICC(2,1) measures absolute agreement, so a gap between them means the predictions carry a constant offset.
-- **MSE (mean squared error):** the mean of the squared differences between predicted and true score.
-- **Dice:** twice the overlap of two masks divided by the sum of their areas, from 0 (no overlap) to 1 (identical).
-- **IoU (intersection over union):** the overlap of two masks divided by the area covered by either of them, also from 0 to 1. For the same pair of masks it is always lower than Dice.
-- **Held-out patients:** 5 of the 33 training patients, kept out of training and used only to tune settings and to stop training early. The validation set is used only for the final test, so it takes the role of a test set here.
-- **Early stopping (patience 8):** training stops when the held-out error has not improved for 8 epochs in a row.
-- **Seed:** the number that sets the random choices in a run. The random forest, the ResNet-18 models and the joint model are each trained three times, with seeds 1, 2 and 3, and the tables report the mean of the three runs. The U-Net in Part 3 is trained once, with seed 42, so it has a single run and no mean.
-- **Leave-one-patient-out:** the random forest is refitted 33 times, each time leaving one training patient out and predicting that patient's patches. It is a stability check, done for the random forest only because a deep learning model would need 33 full retrainings. The models are compared on the validation set, not on this.
-- **Bootstrap confidence interval:** a range obtained by resampling the validation slides 1000 times. A wide range means the result is uncertain.
-- **Captum LayerGradCam:** the Grad-CAM implementation from the Captum library. The shuffled-mask baseline scores each patch's attention against a mask taken from another patch, which gives the chance level.
+1. **Stain normalization (Macenko):** maps each patch's stain colors onto a fixed reference. Key `stain_norm`.
+2. **Otsu mask:** nuclear mask from an Otsu threshold on the HSV value channel plus 3x3 opening and closing. Key `dip_mask`.
+3. **U-Net mask:** the Part 3 U-Net's prediction of the Otsu mask. Key `unet_mask`.
+4. **Input types (Part 4):** `raw`, `stain_norm`, `dip_mask`, `unet_mask` and `rgb_mask`, the last being the raw patch with the Otsu mask as a fourth channel.
+5. **Hematoxylin mask:** reference mask for judging mask quality only, from an Otsu threshold on the hematoxylin channel. Columns `vs_hem_dice` and `vs_hem_iou`.
+6. **Joint model:** one network with two outputs, a nuclear mask and a cellularity score. Its mask loss is binary cross-entropy plus Dice, and `--no-seg` sets that weight to zero.
+7. **PK (prediction probability):** probability that two patches with different reference cellularity are ranked correctly. 0.5 is chance, 1 is perfect. The BreastPathQ challenge metric.
+8. **ICC (intraclass correlation coefficient):** agreement between predicted and reference scores. ICC(3,1) is consistency, ICC(2,1) absolute agreement.
+9. **MSE (mean squared error):** mean squared difference between predicted and reference cellularity.
+10. **Dice and IoU (intersection over union):** mask overlap, 0 to 1. Dice is twice the intersection over the sum of the two areas, IoU the intersection over the union.
+11. **Held-out patients:** 5 of the 33 training patients, used only to choose settings and to stop training.
+12. **Early stopping:** training stops after 8 epochs without improvement on the held-out patients, and the best epoch is kept and reported as `best_epoch`.
+13. **Seed:** fixes a run's random choices. Seeds 1 to 3 for the random forest, ResNet-18 and joint model, with the tables giving the mean and standard deviation. The U-Net is trained once, with seed 42.
+14. **Leave-one-patient-out:** the random forest refitted 33 times, each time omitting one training patient. Rows and files named `lopo`.
+15. **Bootstrap confidence interval:** 95% interval from 1000 resamples of the 6 validation slides. Columns `low` and `high`.
+16. **Grad-CAM:** gradients of the output mapped onto a convolutional layer to show which regions influenced the prediction, using Captum `LayerGradCam`. A shuffled-mask baseline, scoring attention against a mask from another patch, gives the chance level.
 
 ## Repository structure
 
@@ -94,7 +101,7 @@ pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorc
 
 `code/models.py` uses the card set by the `GPU` variable near the top of the file (`GPU = 1`), and falls back to the first card, or to the CPU, if that card is not there.
 
-ResNet-18 downloads its ImageNet weights on first use, so Parts 4 and 6 need an internet connection the first time they run. Part 5 trains a U-Net from scratch and needs no download.
+ResNet-18 downloads its ImageNet weights on first use, so Parts 4 and 6 need an internet connection the first time they run. Parts 3 and 5 train from scratch and need no download.
 
 ## Data source, location and format
 
@@ -155,7 +162,7 @@ Part 4 also accepts options, for example `python part4_resnet.py --input raw sta
 | 1 | `dataset/train`, `dataset/validation`, both label files, the clinical file | `results/cache/norm/`, `results/cache/mask/`, `results/part1_preprocess/`: `dataset_summary.json`, `train_index.csv`, `val_index.csv`, `label_distribution.png`, `preprocessing_examples.png` | Macenko stain normalization, Otsu threshold on the HSV brightness channel, 3x3 opening and closing |
 | 2 | `results/cache`, and `dataset/train` and `dataset/validation` for the features without stain normalization | `results/part2_random_forest/`: `rf_results.csv`, `rf_all_seeds.csv`, `rf_tuning.csv`, `rf_chosen_params.json`, `val_predictions.csv`, `lopo_predictions.csv`, `lopo_per_patient_mse.csv`, `feature_importance.csv`, `permutation_importance.csv`, `predicted_vs_true.png`, two importance figures. Feature tables are cached in `results/cache` | three feature settings (10 features on stain normalized patches, the 6 mask features only, 10 features without stain normalization), seeds 1 to 3, 28 training patients, 5 held-out patients, leave-one-patient-out check |
 | 3 | `results/cache` | `results/part3_unet/`: `unet.pt`, `mask_quality.csv`, `mask_scores_validation.csv`, `training_history.csv`, `training_summary.json`, `mask_fraction_correlation.json`, `training_curve.png`, `mask_examples.png`, and the predicted masks in `results/cache/unet_mask/` | image size 256, batch size 16, AdamW optimizer with learning rate 0.0001, up to 40 epochs, patience 8, one seed (42) |
-| 4 | `results/cache`, the U-Net masks in `results/cache/unet_mask`, and `dataset/train` and `dataset/validation` for the raw inputs | `results/part4_resnet/`: `summary_by_input.csv`, `all_runs.csv`, `training_curves.png`, and one folder per input type and seed, named `<input>_seed<N>` (for example `dip_mask_seed1` holds the ResNet-18 trained on the Otsu mask with seed 1), each with `val_predictions.csv`, `training_history.csv`, `summary.json`, plus `resnet18.pt` in the seed 1 folders only | image size 224, batch size 32, AdamW optimizer with learning rate 0.0001, up to 40 epochs, patience 8, 5 input types, seeds 1 to 3, early stopping on the held-out MSE |
+| 4 | `results/cache`, the U-Net masks in `results/cache/unet_mask`, and `dataset/train` and `dataset/validation` for the raw inputs | `results/part4_resnet/`: `summary_by_input.csv`, `all_runs.csv`, `training_curves.png`, and one folder per input type and seed, named `<input>_seed<N>` (for example `dip_mask_seed1` holds the ResNet-18 trained on the Otsu mask with seed 1), each with `val_predictions.csv`, `training_history.csv`, `summary.json`, plus `resnet18.pt` in the seed 1 folders only | image size 224, batch size 32, AdamW optimizer with learning rate 0.0001, up to 40 epochs, patience 8, the 5 input types `raw`, `stain_norm`, `dip_mask`, `unet_mask` and `rgb_mask`, seeds 1 to 3, early stopping on the held-out MSE |
 | 5 | `results/cache`, and the U-Net masks from Part 3 for the mask comparison columns | `results/part5_joint/` and, with `--no-seg`, `results/part5_joint_no_seg/`: `summary.csv`, `all_runs.csv`, `training_curves.png`, `mask_examples.png`, and one folder per seed (`joint_seed1`, `joint_seed2`, `joint_seed3`), each with `val_predictions.csv`, `training_history.csv`, `summary.json`, plus `joint.pt` in the seed 1 folder. `mask_examples.png` and `mask_scores_validation.csv` are written only when the mask loss is on, so the `--no-seg` run does not produce them | image size 256, batch size 16, AdamW optimizer with learning rate 0.0001, up to 40 epochs, patience 8, seeds 1 to 3, loss = mask loss + MSE, both weighted 1 |
 | 6 | the seed 1 models from Parts 4 and 5, `results/cache`, `dataset/validation` | `results/part6_gradcam/`: `gradcam_scores.csv`, `gradcam_summary.csv`, `gradcam_examples.png` | Captum LayerGradCam, taken from the last ResNet-18 convolutional block (7x7) and, for the joint model, from the U-Net bottleneck (16x16); attention inside the Otsu mask compared with the shuffled-mask baseline |
 | 7 | the validation predictions from Parts 2, 4 and 5 | `results/part7_model_comparison/`: `master_table.csv`, `paired_comparisons.csv` | PK, ICC(3,1), ICC(2,1) and MSE for 8 models, with 95% bootstrap confidence intervals |
@@ -197,7 +204,7 @@ The Part 4 and Part 5 summaries round per-seed values before averaging, so they 
 
 ## Known limitations
 
-- The challenge also released a separate test set (patches from 27 other slides, in the Testing zip). It was not used, because the test patches came without per-patch reference scores in the files available to us. The validation set (185 patches from 6 slides) is the held-out test set, and settings were tuned only on 5 held-out training patients. The results are therefore not comparable with scores published on the challenge test set.
+- The challenge also released a separate test set (patches from 27 other slides, in the Testing zip). It was not used, because the test patches came without per-patch reference scores in the files I could access. The validation set (185 patches from 6 slides) is the held-out test set, and settings were tuned only on 5 held-out training patients. The results are therefore not comparable with scores published on the challenge test set.
 - The validation set has only 6 slides (185 patches). Slides 99866, 99872 and 99873 are not in the clinical file, so their patients are unknown. Confidence intervals are wide.
 - The U-Net learns from the Otsu mask, not from hand annotations, so it can only copy that mask, including wherever the threshold marks dark non-tumor nuclei.
 - Grad-CAM maps are coarse: 7x7 for ResNet-18 and 16x16 for the joint model.
