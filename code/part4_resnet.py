@@ -7,9 +7,6 @@ import argparse
 import numpy as np
 import pandas as pd
 import cv2
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
@@ -30,6 +27,7 @@ PATIENCE = 8
 LR = 1e-4
 
 
+# model input for one patch: raw patch, stain-normalized patch, Otsu mask, U-Net mask, or raw patch + Otsu mask (4 channels)
 def load_input(name, img_dir, kind):
     if kind in ("raw", "rgb_mask"):
         img = c.read_rgb(os.path.join(img_dir, name + ".tif"))
@@ -37,13 +35,14 @@ def load_input(name, img_dir, kind):
         return m.image_tensor(img, SIZE)
     if kind == "rgb_mask":
         _, mask = c.load_cached(name)
+        # Otsu mask as a 4th channel, scaled from 0/1 to -1/+1
         return torch.cat([m.image_tensor(img, SIZE), m.mask_tensor(mask, SIZE) * 2 - 1])
     norm, mask = c.load_cached(name)
     if kind == "stain_norm":
         return m.image_tensor(norm, SIZE)
     if kind == "unet_mask":
         mask = cv2.imread(os.path.join(UNET_MASK_DIR, name + ".png"), cv2.IMREAD_GRAYSCALE)
-    # masks are given to the network as a gray 3-channel image
+    # masks are given to the model as a gray 3-channel image
     return m.image_tensor(cv2.cvtColor(mask, cv2.COLOR_GRAY2RGB), SIZE)
 
 
@@ -71,6 +70,7 @@ def predict(model, loader):
     return np.concatenate(preds)
 
 
+# trains one ResNet-18 for one input and seed, keeps the epoch with the lowest held-out MSE
 def train_one(kind, seed, fit, held, val):
     m.set_seed(seed)
     run_dir = os.path.join(OUT, f"{kind}_seed{seed}")
@@ -137,21 +137,6 @@ def train_one(kind, seed, fit, held, val):
     return result
 
 
-def plot_curves():
-    fig, ax = plt.subplots(figsize=(6, 4))
-    for kind in INPUTS:
-        path = os.path.join(OUT, f"{kind}_seed{SEEDS[0]}", "training_history.csv")
-        if os.path.exists(path):
-            h = pd.read_csv(path)
-            ax.plot(h["epoch"], h["held_out_mse"], label=NICE[kind])
-    ax.set_xlabel("Epoch")
-    ax.set_ylabel("Mean squared error (held-out patients)")
-    ax.legend()
-    plt.tight_layout()
-    plt.savefig(os.path.join(OUT, "training_curves.png"), dpi=200)
-    plt.close()
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", nargs="+", default=INPUTS, choices=INPUTS)
@@ -191,7 +176,6 @@ def main():
     print(summary.to_string())
 
     print("total training time (minutes):", round(runs["training_minutes"].sum(), 1))
-    plot_curves()
     print("done, outputs in", OUT)
 
 
