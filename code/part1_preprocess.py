@@ -3,7 +3,6 @@ import os
 import json
 from multiprocessing import Pool
 
-import numpy as np
 import cv2
 import matplotlib
 matplotlib.use("Agg")
@@ -34,7 +33,7 @@ def plot_labels(train, val):
     ax[0].hist(train["y"], bins=20, color="tab:blue", edgecolor="black")
     ax[0].set_title(f"Training set ({len(train)} patches)")
     ax[1].hist(val["y"], bins=20, color="tab:orange", edgecolor="black")
-    ax[1].set_title(f"Official validation set ({len(val)} patches)")
+    ax[1].set_title(f"Validation set ({len(val)} patches)")
     for a in ax:
         a.set_xlabel("Tumor cellularity")
         a.set_ylabel("Number of patches")
@@ -56,7 +55,7 @@ def plot_examples(train):
         ax[i, 1].imshow(norm)
         ax[i, 2].imshow(mask, cmap="gray")
         ax[i, 0].set_ylabel(f"{row['name']}\ncellularity = {row['y']:.2f}")
-    for j, title in enumerate(["Original", "Stain normalized (Macenko)", "Otsu mask"]):
+    for j, title in enumerate(["H&E patch", "Stain-normalized (Macenko)", "Otsu mask"]):
         ax[0, j].set_title(title)
     for a in ax.ravel():
         a.set_xticks([])
@@ -84,7 +83,7 @@ def main():
     train["mask_fraction"] = train["name"].map(mask_frac)
     val["mask_fraction"] = val["name"].map(mask_frac)
 
-    # numbers for the data section of the report
+    # dataset summary: patch, slide and patient counts and mean scores
     summary = {
         "train_patches": len(train),
         "train_slides": int(train["slide"].nunique()),
