@@ -35,7 +35,7 @@ def mask_tensor(mask, size):
 
 
 def augment(*tensors):
-    # same random flip and 90 degree rotation for the image and its mask
+    # same random 90 degree rotation and horizontal flip (flip along the width) for the image and its mask
     k = random.randint(0, 3)
     flip = random.random() < 0.5
     out = []
@@ -47,6 +47,7 @@ def augment(*tensors):
     return out
 
 
+# two 3x3 convolutions, each with batch norm and ReLU: one U-Net stage
 class DoubleConv(nn.Module):
     def __init__(self, in_ch, out_ch):
         super().__init__()
@@ -58,6 +59,7 @@ class DoubleConv(nn.Module):
         return self.block(x)
 
 
+# U-Net: 4 encoder stages (32-256 channels), 512-channel bottleneck, decoder with skip connections; returns one logit per pixel
 class UNet(nn.Module):
     def __init__(self, in_ch=3, out_ch=1, base=32):
         super().__init__()
@@ -90,6 +92,7 @@ class UNet(nn.Module):
         return self.out_conv(d1)  # logits
 
 
+# soft Dice loss per patch, averaged over the batch; eps avoids division by zero for empty masks
 def dice_loss(logits, target, eps=1e-6):
     p = torch.sigmoid(logits)
     inter = (p * target).sum(dim=(1, 2, 3))
@@ -101,7 +104,7 @@ def build_resnet(in_ch=3):
     from torchvision.models import resnet18, ResNet18_Weights
     net = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
     if in_ch == 4:
-        # extra mask channel: keep the pretrained RGB filters, start the 4th from their mean
+        # extra mask channel: keep the pretrained RGB weights; the 4th input channel starts as their mean
         old = net.conv1.weight.data
         net.conv1 = nn.Conv2d(4, 64, 7, stride=2, padding=3, bias=False)
         net.conv1.weight.data = torch.cat([old, old.mean(dim=1, keepdim=True)], dim=1)
