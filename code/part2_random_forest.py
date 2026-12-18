@@ -22,6 +22,7 @@ OUT = os.path.join(c.OUT_DIR, "part2_random_forest")
 SEEDS = [1, 2, 3]  # same seeds as the ResNet runs
 METRICS = ["PK", "ICC(3,1)", "ICC(2,1)", "MSE"]
 
+# nuc_to_cyto_ratio = nuclear area / rest of the patch (nuclear-to-background ratio)
 FEATURES = ["nuclear_count", "total_area", "density", "mean_nucleus_size", "std_nucleus_size",
             "nuc_to_cyto_ratio", "glcm_contrast", "glcm_homogeneity", "glcm_energy", "glcm_correlation"]
 MASK_FEATURES = FEATURES[:6]
@@ -47,7 +48,7 @@ PARAM_GRID = [
 def mask_features(mask):
     _, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     areas = stats[1:, cv2.CC_STAT_AREA]
-    areas = areas[areas > 2]  # ignore single-pixel specks
+    areas = areas[areas > 2]  # ignore specks of one or two pixels
     total = mask.shape[0] * mask.shape[1]
     area = areas.sum() if len(areas) > 0 else 0
     return [len(areas), float(area), area / total,
@@ -127,19 +128,24 @@ def add_row(table, setting, evaluation, seed, y, pred):
 
 
 def plot_pred_vs_true(y_lopo, p_lopo, y_val, p_val):
-    fig, ax = plt.subplots(1, 2, figsize=(9, 4.3))
-    panels = [(y_lopo, p_lopo, "Leave-one-patient-out (33 training patients)"),
-              (y_val, p_val, "Official validation set")]
+    # # compact size, so the text stays visible when the figure is printed.
+    fig, ax = plt.subplots(1, 2, figsize=(3.5, 1.95))
+    panels = [(y_lopo, p_lopo, "Leave-one-patient-out\n(33 training patients)"),
+              (y_val, p_val, "Validation set")]
     for a, (y, p, title) in zip(ax, panels):
-        a.scatter(y, p, s=10, alpha=0.5)
-        a.plot([0, 1], [0, 1], "k--", lw=1)
+        a.scatter(y, p, s=3, alpha=0.5, linewidths=0)
+        a.plot([0, 1], [0, 1], "k--", lw=0.8)
         a.set_xlim(-0.03, 1.03)
         a.set_ylim(-0.03, 1.03)
-        a.set_xlabel("True cellularity")
-        a.set_ylabel("Predicted cellularity")
-        a.set_title(title, fontsize=11)
-    plt.tight_layout()
-    plt.savefig(os.path.join(OUT, "predicted_vs_true.png"), dpi=200)
+        a.set_xticks([0, 0.5, 1])
+        a.set_yticks([0, 0.5, 1])
+        a.set_aspect("equal")
+        a.set_xlabel("Pathologist score", fontsize=7.5)
+        a.set_ylabel("Predicted score", fontsize=7.5)
+        a.tick_params(labelsize=7, length=2, pad=1.5)
+        a.set_title(title, fontsize=7.5)
+    plt.tight_layout(pad=0.3, w_pad=1.0)
+    plt.savefig(os.path.join(OUT, "predicted_vs_true.png"), dpi=600)
     plt.close()
 
 
@@ -177,7 +183,7 @@ def plot_permutation(model, X_val, y_val):
                color="tab:blue")
         a.axvline(0, color="k", lw=0.8)
         a.set_xlabel(labels[k])
-    fig.suptitle("Permutation importance on the official validation set (random forest, seed 1)", fontsize=11)
+    fig.suptitle("Permutation importance on the validation set (random forest, seed 1)", fontsize=11)
     plt.tight_layout()
     plt.savefig(os.path.join(OUT, "permutation_importance.png"), dpi=200)
     plt.close()
@@ -192,7 +198,6 @@ def main():
 
     y_tr, y_val = train["y"].values, val["y"].values
     patients = train["patient"].values
-    val_slides = val["slide"].values
 
     feats = {}
     for kind in ["norm", "raw"]:
