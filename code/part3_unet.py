@@ -145,20 +145,6 @@ def load_unet_mask(name):
     return cv2.imread(os.path.join(UNET_MASK_DIR, name + ".png"), cv2.IMREAD_GRAYSCALE)
 
 
-def plot_history(history):
-    h = pd.DataFrame(history)
-    fig, ax = plt.subplots(1, 2, figsize=(9, 3.5))
-    ax[0].plot(h["epoch"], h["train_loss"])
-    ax[0].set_ylabel("Training loss (cross-entropy + Dice)")
-    ax[1].plot(h["epoch"], h["held_out_dice"], color="tab:orange")
-    ax[1].set_ylabel("Dice with Otsu mask (held-out patients)")
-    for a in ax:
-        a.set_xlabel("Epoch")
-    plt.tight_layout()
-    plt.savefig(os.path.join(OUT, "training_curve.png"), dpi=200)
-    plt.close()
-
-
 def plot_examples(val):
     picks = [val.iloc[(val["y"] - t).abs().argmin()] for t in [0.05, 0.5, 0.9]]
     fig, ax = plt.subplots(3, 4, figsize=(12, 9))
@@ -170,7 +156,7 @@ def plot_examples(val):
             ax[i, j].set_xticks([])
             ax[i, j].set_yticks([])
         ax[i, 0].set_ylabel(f"{row['name']}\ncellularity = {row['y']:.2f}")
-    titles = ["Stain normalized patch", "Otsu mask", "U-Net mask", "Hematoxylin mask (reference)"]
+    titles = ["Stain-normalized patch", "Otsu mask", "U-Net mask", "Hematoxylin mask (reference)"]
     for j, t in enumerate(titles):
         ax[0, j].set_title(t)
     plt.tight_layout()
@@ -193,7 +179,6 @@ def main():
         model.load_state_dict(torch.load(model_path, map_location=m.DEVICE))
     else:
         model, history = train_unet(fit["name"], held["name"])
-        plot_history(history)
 
     print("saving U-Net masks for all patches")
     predict_masks(model, list(train["name"]) + list(val["name"]))
@@ -232,7 +217,7 @@ def main():
     table.to_csv(os.path.join(OUT, "mask_quality.csv"), index=False)
     print(table.to_string(index=False))
 
-    # does the share of the patch covered by each mask follow the true cellularity?
+    # Spearman correlation between the mask area fraction and the true cellularity.
     corr = {k: round(spearmanr(per_patch[k + "_fraction"], per_patch["y"])[0], 3) for k in ["dip", "unet", "hem"]}
     print("Spearman correlation of mask fraction with cellularity (validation):", corr)
     with open(os.path.join(OUT, "mask_fraction_correlation.json"), "w") as f:
