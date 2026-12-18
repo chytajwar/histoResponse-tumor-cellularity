@@ -18,7 +18,7 @@ import common as c
 import models as m
 from part3_unet import dice, iou, hematoxylin_mask, load_unet_mask
 
-# control run: python part5_joint.py --no-seg (same network, cellularity loss only)
+# control run: python part5_joint.py --no-seg (same model, cellularity loss only)
 NO_SEG = "--no-seg" in sys.argv
 OUT = os.path.join(c.OUT_DIR, "part5_joint_no_seg" if NO_SEG else "part5_joint")
 # same settings as the U-Net in part 3; early stopping on held-out MSE like part 4
@@ -33,7 +33,7 @@ REG_WEIGHT = 1.0
 
 
 class JointUNet(m.UNet):
-    # the part 3 U-Net with a second head on the bottleneck that predicts cellularity
+    # same architecture as the part 3 U-Net (new random weights) plus a second head on the bottleneck that predicts cellularity
     def __init__(self, base=32):
         super().__init__(base=base)
         self.reg_head = nn.Sequential(nn.AdaptiveAvgPool2d(1), nn.Flatten(),
@@ -91,6 +91,7 @@ def joint_mask(model, name):
     return (torch.sigmoid(logits)[0, 0] > 0.5).cpu().numpy()
 
 
+# trains one joint model for one seed; loss = mask loss (BCE + Dice) + cellularity MSE, each with its weight
 def train_one(seed, fit, held, val):
     m.set_seed(seed)
     run_dir = os.path.join(OUT, f"joint_seed{seed}")
@@ -177,28 +178,6 @@ def train_one(seed, fit, held, val):
     return result, model
 
 
-def plot_curves():
-    n = 2 if SEG_WEIGHT > 0 else 1
-    fig, ax = plt.subplots(1, n, figsize=(5 * n, 4), squeeze=False)
-    ax = ax[0]
-    for seed in SEEDS:
-        path = os.path.join(OUT, f"joint_seed{seed}", "training_history.csv")
-        if os.path.exists(path):
-            h = pd.read_csv(path)
-            ax[0].plot(h["epoch"], h["held_out_mse"], label=f"Seed {seed}")
-            if n == 2:
-                ax[1].plot(h["epoch"], h["held_out_dice"], label=f"Seed {seed}")
-    ax[0].set_ylabel("Mean squared error (held-out patients)")
-    if n == 2:
-        ax[1].set_ylabel("Dice with Otsu mask (held-out patients)")
-    for a in ax:
-        a.set_xlabel("Epoch")
-        a.legend()
-    plt.tight_layout()
-    plt.savefig(os.path.join(OUT, "training_curves.png"), dpi=200)
-    plt.close()
-
-
 def plot_examples(model, val):
     picks = [val.iloc[(val["y"] - t).abs().argmin()] for t in [0.05, 0.5, 0.9]]
     fig, ax = plt.subplots(3, 4, figsize=(12, 9))
@@ -210,7 +189,7 @@ def plot_examples(model, val):
             ax[i, j].set_xticks([])
             ax[i, j].set_yticks([])
         ax[i, 0].set_ylabel(f"{row['name']}\ncellularity = {row['y']:.2f}")
-    titles = ["Stain normalized patch", "Otsu mask", "U-Net mask (part 3)", "Joint model mask"]
+    titles = ["Stain-normalized patch", "Otsu mask", "U-Net mask", "Joint model mask"]
     for j, t in enumerate(titles):
         ax[0, j].set_title(t)
     plt.tight_layout()
@@ -218,6 +197,7 @@ def plot_examples(model, val):
     plt.close()
 
 
+# runs every seed (skips finished ones), saves the per-seed results and a summary over seeds
 def main():
     os.makedirs(OUT, exist_ok=True)
     print("device:", m.DEVICE, " mask loss weight:", SEG_WEIGHT)
@@ -246,7 +226,6 @@ def main():
     print(summary.T.to_string())
 
     print("total training time (minutes):", round(runs["training_minutes"].sum(), 1))
-    plot_curves()
     print("done, outputs in", OUT)
 
 
