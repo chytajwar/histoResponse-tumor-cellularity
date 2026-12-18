@@ -44,7 +44,7 @@ Terms and abbreviations used in this file, the code and the result tables. Where
 4. **Input types (Part 4):** `raw`, `stain_norm`, `dip_mask`, `unet_mask` and `rgb_mask`, the last being the raw patch with the Otsu mask as a fourth channel.
 5. **Hematoxylin mask:** an independent reference for mask quality, never a model input: color deconvolution of the stain-normalized patch, an Otsu threshold on the hematoxylin channel and the same opening and closing. Columns `vs_hem_dice` and `vs_hem_iou`.
 6. **Joint model:** the U-Net architecture with a cellularity head on its bottleneck; one forward pass gives a nuclear mask and a score. Its mask loss is binary cross-entropy plus Dice. The joint model without mask loss is the same architecture trained on the score alone (`--no-seg`; in the code and result files "no mask loss" or `no_seg`).
-7. **PK (prediction probability):** over all pairs of patches with different pathologist scores, the share ranked in the same order by the model, with tied predictions counted as half. PK is 0.5 for random ranking and 1 for perfect ranking. It is the official metric of the BreastPathQ challenge.
+7. **PK (prediction probability):** over all pairs of patches with different pathologist scores, the share ranked in the same order by the model, with tied predictions counted as half. PK is 0.5 for random ranking and 1 for perfect ranking. It is the official metric of the BreastPathQ (Breast Pathology Quantitative Biomarkers) challenge.
 8. **ICC (intraclass correlation coefficient):** agreement between the pathologist and the model as two raters. ICC(3,1) measures consistency and ignores a constant offset; ICC(2,1) measures absolute agreement and is lowered by such an offset. Both are 1 for perfect agreement.
 9. **MSE (mean squared error):** mean squared difference between the predicted and the pathologist scores.
 10. **Dice and IoU (intersection over union):** overlap of two masks, 0 to 1. Dice is twice the intersection over the sum of the two areas, IoU the intersection over the union; both are 1 when the two masks are empty.
@@ -76,7 +76,8 @@ Terms and abbreviations used in this file, the code and the result tables. Where
 │   ├── part4_resnet.py                       ResNet-18 on 5 input types
 │   ├── part5_joint.py                        joint model; run with `--no-seg` for the version without the mask loss
 │   ├── part6_gradcam.py                      Grad-CAM attention compared with the Otsu mask
-│   └── part7_model_comparison.py             final comparison table with bootstrap confidence intervals
+│   ├── part7_model_comparison.py             final comparison table with bootstrap confidence intervals
+│   └── plot_curves_seeds.py                  held-out training curves of Parts 3, 4 and 5 in one figure
 ├── sample_data/
 │   ├── README.md                             source and license of the sample patches
 │   ├── sample_labels.csv                     labels for the sample patches
@@ -89,7 +90,7 @@ Terms and abbreviations used in this file, the code and the result tables. Where
 ## Software and dependencies
 
 - Python 3.10.12, used for the reported results
-- Parts 3 to 6 need an NVIDIA GPU; Parts 1, 2 and 7 run on the CPU.
+- Parts 3 to 6 need an NVIDIA GPU; Parts 1, 2, 7 and 8 run on the CPU.
 - GPU used for the reported results: NVIDIA RTX 5000 Ada Generation (32 GB), driver 570.207, CUDA 12.8
 - Packages and the exact versions used are listed in `requirements.txt`. The reported results used the CUDA 12.1 build of PyTorch (`torch==2.5.1+cu121`).
 - The code was developed and run on Linux (Ubuntu). The commands below are written for a Linux or macOS shell.
@@ -122,8 +123,8 @@ ResNet-18 downloads its ImageNet weights on first use, so Parts 4 and 6 need an 
 
 The patches and labels come from the BreastPathQ challenge (SPIE-AAPM-NCI, 2019; the Society of Photo-Optical Instrumentation Engineers, the American Association of Physicists in Medicine and the National Cancer Institute). They were cut from whole-slide images in the TCIA (The Cancer Imaging Archive) Post-NAT-BRCA collection, which is released under CC BY 3.0.
 
-- Training and validation patches, and the training labels: the challenge release `SPIE_BreastPathQ2019_Training_Validation.zip`, shared by the AAPM at [this Box link](https://aapm.app.box.com/s/hix7nn5eswa0bkfribvk7wtxkcmebwt3). The [BreastPathQ data page](https://breastpathq.grand-challenge.org/Data/) is the official source and describes the dataset, but its own download host is no longer available, so use the Box link.
-- Validation labels: the second challenge download, `SPIE_BreastPathQ2019_Testing.zip`, shared at [this Box link](https://aapm.app.box.com/s/xhw6oglu1nxbkbn07fqvta53k8hcebza). It holds `val_labels.csv`. The challenge test patches are in the same zip, but their scores are not in this download, so they are not used (see Known limitations).
+- Training and validation patches, and the training labels: the BreastPathQ challenge release `SPIE_BreastPathQ2019_Training_Validation.zip`, shared by the AAPM at [this Box link](https://aapm.app.box.com/s/hix7nn5eswa0bkfribvk7wtxkcmebwt3). The [BreastPathQ data page](https://breastpathq.grand-challenge.org/Data/) is the official source and describes the dataset, but its own download host is no longer available, so use the Box link.
+- Validation labels: the second BreastPathQ challenge download, `SPIE_BreastPathQ2019_Testing.zip`, shared at [this Box link](https://aapm.app.box.com/s/xhw6oglu1nxbkbn07fqvta53k8hcebza). It holds `val_labels.csv`. The BreastPathQ challenge test patches are in the same zip, but their scores are not in this download, so they are not used (see Known limitations).
 - Clinical file (slide to patient mapping): [Post-NAT-BRCA on TCIA](https://www.cancerimagingarchive.net/collection/post-nat-brca/), DOI [10.7937/TCIA.2019.4YIBTJNO](https://doi.org/10.7937/TCIA.2019.4YIBTJNO). The file is named `FINAL-BreastPathQ_TrainTest_Clinical_Features.xlsx` there.
 
 Download and unzip both releases, then build a `dataset/` folder next to `code/` as follows.
@@ -162,6 +163,7 @@ python -u part5_joint.py 2>&1 | tee ../results/part5_log.txt
 python -u part5_joint.py --no-seg 2>&1 | tee ../results/part5_no_seg_log.txt
 python -u part6_gradcam.py 2>&1 | tee ../results/part6_log.txt
 python -u part7_model_comparison.py 2>&1 | tee ../results/part7_log.txt
+python -u plot_curves_seeds.py 2>&1 | tee ../results/part8_log.txt
 ```
 
 Training times below are for the GPU named above.
@@ -173,9 +175,12 @@ Training times below are for the GPU named above.
 5. Part 5 (`part5_joint.py`) trains the joint model, about 14 minutes, then the same model without the mask loss using `--no-seg`, about 11 minutes.
 6. Part 6 (`part6_gradcam.py`) runs Grad-CAM. It needs the seed 1 models saved by Parts 4 and 5.
 7. Part 7 (`part7_model_comparison.py`) builds the final comparison. It needs the validation predictions saved by Parts 2, 4 and 5.
-8. Parts 3, 4 and 5 skip any run whose results already exist (Part 3: `results/part3_unet/unet.pt`; Parts 4 and 5: `summary.json` in the run folder). Delete that part's folder in `results/` to train it again.
+8. Part 8 (`plot_curves_seeds.py`) draws the held-out training curves of Parts 3, 4 and 5 in one figure, with the mean and range over seeds 1, 2 and 3. It needs the training histories saved by Parts 3, 4 and 5 and trains nothing.
+9. Parts 3, 4 and 5 skip any run whose results already exist (Part 3: `results/part3_unet/unet.pt`; Parts 4 and 5: `summary.json` in the run folder). Delete that part's folder in `results/` to train it again.
 
 Part 4 also accepts options, for example `python part4_resnet.py --input raw stain_norm --seeds 1`.
+
+GPU results can differ slightly between hardware and library versions, so a rerun may differ in the last decimals.
 
 ## Inputs, outputs and parameters
 
@@ -185,11 +190,12 @@ The "Writes" column lists files created in `results/` when the code runs. They a
 | --- | --- | --- | --- |
 | 1 | `dataset/train`, `dataset/validation`, both label files, the clinical file | `results/cache/norm/`, `results/cache/mask/`, `results/part1_preprocess/`: `dataset_summary.json`, `train_index.csv`, `val_index.csv` and two example figures | Macenko stain normalization, Otsu threshold on the HSV value channel, 3x3 opening and closing |
 | 2 | `results/cache`, and `dataset/train` and `dataset/validation` for the features without stain normalization | `results/part2_random_forest/`: `rf_results.csv`, `rf_all_seeds.csv`, `rf_tuning.csv`, `rf_chosen_params.json`, `val_predictions.csv`, the leave-one-patient-out files (`lopo_*.csv`), the importance tables and figures, and `predicted_vs_true.png`. Feature tables are cached in `results/cache` | three feature sets (main set: 10 features of the stain-normalized patch; 6 nuclear features only; 10 features without stain normalization); seeds 1 to 3; training set 28 patients; held-out set 5 patients; leave-one-patient-out check |
-| 3 | `results/cache` | `results/part3_unet/`: `unet.pt`, the mask-quality tables (`mask_quality.csv`, `mask_scores_validation.csv`, `mask_fraction_correlation.json`), the training history and summary, two figures, and the predicted masks in `results/cache/unet_mask/` | image size 256, batch size 16, AdamW, learning rate 0.0001, up to 40 epochs, patience 8 (stops after 8 epochs without improvement of the held-out Dice with the Otsu mask), seed 42 |
-| 4 | `results/cache`, the U-Net masks in `results/cache/unet_mask`, and `dataset/train` and `dataset/validation` for the raw inputs | `results/part4_resnet/`: `summary_by_input.csv`, `all_runs.csv`, `training_curves.png`, and one folder per input type and seed, named `<input>_seed<N>` (for example `dip_mask_seed1`: Otsu mask input, seed 1), each with `val_predictions.csv`, `training_history.csv`, `summary.json`, plus `resnet18.pt` in the seed 1 folders only | image size 224, batch size 32, AdamW, learning rate 0.0001, up to 40 epochs, patience 8 (held-out MSE), seeds 1 to 3, input types `raw`, `stain_norm`, `dip_mask`, `unet_mask`, `rgb_mask` |
-| 5 | `results/cache`, and the U-Net masks from Part 3 for the mask comparison columns | `results/part5_joint/` and, with `--no-seg`, `results/part5_joint_no_seg/`: `summary.csv`, `all_runs.csv`, `training_curves.png`, `mask_examples.png`, and one folder per seed (`joint_seed1`, `joint_seed2`, `joint_seed3`), each with `val_predictions.csv`, `training_history.csv`, `summary.json`, plus `joint.pt` in the seed 1 folder. With `--no-seg`, `mask_examples.png` and `mask_scores_validation.csv` are not written | image size 256, batch size 16, AdamW, learning rate 0.0001, up to 40 epochs, patience 8, seeds 1 to 3; loss: mask loss + score MSE, each weighted 1 (mask weight 0 with `--no-seg`) |
+| 3 | `results/cache` | `results/part3_unet/`: `unet.pt`, the mask-quality tables (`mask_quality.csv`, `mask_scores_validation.csv`, `mask_fraction_correlation.json`), the training history and summary, `mask_examples.png`, and the predicted masks in `results/cache/unet_mask/` | image size 256, batch size 16, AdamW, learning rate 0.0001, up to 40 epochs, patience 8 (stops after 8 epochs without improvement of the held-out Dice with the Otsu mask), seed 42 |
+| 4 | `results/cache`, the U-Net masks in `results/cache/unet_mask`, and `dataset/train` and `dataset/validation` for the raw inputs | `results/part4_resnet/`: `summary_by_input.csv`, `all_runs.csv`, and one folder per input type and seed, named `<input>_seed<N>` (for example `dip_mask_seed1`: Otsu mask input, seed 1), each with `val_predictions.csv`, `training_history.csv`, `summary.json`, plus `resnet18.pt` in the seed 1 folders only | image size 224, batch size 32, AdamW, learning rate 0.0001, up to 40 epochs, patience 8 (held-out MSE), seeds 1 to 3, input types `raw`, `stain_norm`, `dip_mask`, `unet_mask`, `rgb_mask` |
+| 5 | `results/cache`, and the U-Net masks from Part 3 for the mask comparison columns | `results/part5_joint/` and, with `--no-seg`, `results/part5_joint_no_seg/`: `summary.csv`, `all_runs.csv`, `mask_examples.png`, and one folder per seed (`joint_seed1`, `joint_seed2`, `joint_seed3`), each with `val_predictions.csv`, `training_history.csv`, `summary.json`, plus `joint.pt` in the seed 1 folder. With `--no-seg`, `mask_examples.png` and `mask_scores_validation.csv` are not written | image size 256, batch size 16, AdamW, learning rate 0.0001, up to 40 epochs, patience 8, seeds 1 to 3; loss: mask loss + score MSE, each weighted 1 (mask weight 0 with `--no-seg`) |
 | 6 | the seed 1 models from Parts 4 and 5, `results/cache`, `dataset/validation` | `results/part6_gradcam/`: `gradcam_scores.csv`, `gradcam_summary.csv`, `gradcam_examples.png` | Captum LayerGradCam; layer: last ResNet-18 block (7x7 map) or joint-model U-Net bottleneck (16x16 map); maps: positive, negative and whole (`absolute`); test: share inside the Otsu mask against the shuffled-mask share, two-sided Wilcoxon signed-rank |
 | 7 | the validation predictions from Parts 2, 4 and 5 | `results/part7_model_comparison/`: `master_table.csv`, `paired_comparisons.csv` | PK, ICC(3,1), ICC(2,1) and MSE for 8 models, with 95% bootstrap confidence intervals |
+| 8 | `training_history.csv` of Parts 3, 4 and 5 | `results/training_curves_seeds.png` | none |
 
 Every part also reads `dataset/train_labels.csv`, `dataset/validation_labels.csv` and the clinical file through `common.load_labels()`.
 
@@ -229,13 +235,12 @@ The Part 4 and 5 summaries round per-seed values before averaging, so they can d
 
 ## Known limitations
 
-- The challenge test set (patches from 27 other slides, in the Testing zip) was not used, because its per-patch scores are not in the public download. The challenge validation set served once as the test set, with all settings chosen on the held-out set, so the results are not directly comparable with published challenge test scores.
-- The validation set holds 185 patches from 6 slides of 4 patients, so the confidence intervals are wide.
-- The pathologist scores come from one pathologist, and scores vary between pathologists.
-- The U-Net had no manual nuclear annotations, so it learned only the Otsu mask, with its errors. The Otsu mask marks all dark nuclei, so the Grad-CAM test cannot show whether the evidence lies on tumor nuclei specifically.
-- The U-Net was trained once (seed 42), and Grad-CAM was computed for one seed per model (seed 1, the only saved weights).
-- Grad-CAM maps are coarse: one position covers about 73 pixels per side for ResNet-18 (7x7) and 32 for the joint model (16x16), both larger than a nucleus.
-- GPU results can differ slightly between hardware and library versions, so a rerun may differ in the last decimals.
+- The BreastPathQ challenge test set (27 other slides, in the Testing zip) was not used, because its per-patch scores are not in the public download. The BreastPathQ challenge validation set served once as the test set, with all settings chosen on the held-out set, so the results are not directly comparable with published test scores.
+- The validation set has only 185 patches from 6 slides of 4 patients, so the confidence intervals are wide.
+- All scores come from one pathologist.
+- The U-Net learned only the Otsu mask, with its errors, because it had no manual nuclear annotations. The Otsu mask marks all dark nuclei, so the Grad-CAM test cannot show whether the evidence lies on tumor nuclei specifically.
+- The U-Net was trained once (seed 42), and Grad-CAM used one seed per model (seed 1, the only saved weights).
+- Grad-CAM maps are coarse: one position covers about 73 pixels per side for ResNet-18 (7x7) and 32 for the joint model (16x16), more than a nucleus.
 
 ## Author and acknowledgments
 
@@ -243,7 +248,7 @@ The Part 4 and 5 summaries round per-seed values before averaging, so they can d
 - Course: GACS-7205 Digital Image Processing, University of Winnipeg, Fall 2026
 - Dataset: Martel, A. L., Nofech-Mozes, S., Salama, S., Akbar, S., & Peikari, M. (2019). Assessment of Residual Breast Cancer Cellularity after Neoadjuvant Chemotherapy using Digital Pathology [Data set]. The Cancer Imaging Archive. https://doi.org/10.7937/TCIA.2019.4YIBTJNO
 - TCIA: Clark, K., et al. (2013). The Cancer Imaging Archive (TCIA): Maintaining and Operating a Public Information Repository. Journal of Digital Imaging, 26(6), 1045-1057. https://doi.org/10.1007/s10278-013-9622-7
-- Challenge paper: Petrick, N., et al. (2021). SPIE-AAPM-NCI BreastPathQ Challenge: an image analysis challenge for quantitative tumor cellularity assessment in breast cancer histology images following neoadjuvant treatment. Journal of Medical Imaging, 8(3), 034501. https://doi.org/10.1117/1.JMI.8.3.034501
+- BreastPathQ challenge paper: Petrick, N., et al. (2021). SPIE-AAPM-NCI BreastPathQ Challenge: an image analysis challenge for quantitative tumor cellularity assessment in breast cancer histology images following neoadjuvant treatment. Journal of Medical Imaging, 8(3), 034501. https://doi.org/10.1117/1.JMI.8.3.034501
 - Related publication: Peikari, M., Salama, S., Nofech-Mozes, S., & Martel, A. L. (2017). Automatic cellularity assessment from post-treated breast surgical specimens. Cytometry Part A, 91(11), 1078-1087.
 
 Code is released under the MIT license, a permissive open-source license (see `LICENSE`). The data is not covered by it and keeps the CC BY 3.0 license of the TCIA collection it was cut from.
