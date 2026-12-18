@@ -7,10 +7,13 @@ import pandas as pd
 import common as c
 
 OUT = os.path.join(c.OUT_DIR, "part7_model_comparison")
+# three training seeds per model; every metric is averaged over them
 SEEDS = [1, 2, 3]
+# number of bootstrap resamples of the validation slides
 N_BOOT = 1000
 METRICS = ["PK", "ICC(3,1)", "ICC(2,1)", "MSE"]
-# model name -> folder pattern of the saved validation predictions (one file per seed)
+# model name -> folder pattern of the saved validation predictions (one file per seed);
+# None = random forest, whose predictions for all seeds are in one file from Part 2
 MODELS = {
     "Random forest (10 features)": None,
     "ResNet-18, raw patch": "part4_resnet/raw_seed{}",
@@ -57,6 +60,7 @@ def bootstrap(y, slides, preds):
     samples = []
     for _ in range(N_BOOT):
         idx = np.concatenate([by_slide[s] for s in rng.choice(ids, len(ids), replace=True)])
+        # skip a resample whose patches all have the same score (the metrics need different scores)
         if len(np.unique(y[idx])) < 2:
             continue
         samples.append({m: seed_mean(y, runs, idx) for m, runs in preds.items()})
@@ -68,7 +72,7 @@ def main():
     _, val = c.load_labels()
     y, slides = val["y"].values, val["slide"].values
     preds = load_predictions(val)
-    all_idx = np.arange(len(y))
+    all_idx = np.arange(len(y))  # all validation patches, for the point estimates
 
     print(f"bootstrap over the {len(np.unique(slides))} validation slides, {N_BOOT} resamples")
     samples = bootstrap(y, slides, preds)
@@ -86,6 +90,7 @@ def main():
         rows.append(row)
     table = pd.DataFrame(rows)
     table.round(4).to_csv(os.path.join(OUT, "master_table.csv"), index=False)
+    # printed version of the table: mean +- std over seeds (95% confidence interval)
     for k in METRICS:
         table[k + " (95% CI)"] = [f"{r[k]:.3f} +- {r[k + ' std']:.3f} ({r[k + ' low']:.3f}-{r[k + ' high']:.3f})"
                                   for _, r in table.iterrows()]
