@@ -27,7 +27,7 @@ def load_labels():
     for df in (train, val):
         df["patient"] = df["slide"].astype(str).map(pmap)
         df["name"] = df["slide"].astype(str) + "_" + df["rid"].astype(str)
-    # 99866, 99872 and 99873 are not in the clinical file, so their patient is unknown
+    # 3 of the 6 validation slides are not in the clinical file; their patient ID is set to -1
     val["patient"] = val["patient"].fillna(-1).astype(int)
     train["patient"] = train["patient"].astype(int)
     return train, val
