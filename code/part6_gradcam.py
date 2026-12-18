@@ -37,6 +37,7 @@ class CellularityOnly(nn.Module):
         return self.net(x)[1][:, None]
 
 
+# loads the seed-1 model of one input type and a Grad-CAM object on its last layer before the output
 def load_model(kind):
     if kind == "joint":
         net = JointUNet()
@@ -73,6 +74,7 @@ def share_inside(cam, mask):
     return np.nan if total <= 0 else cam[mask].sum() / total
 
 
+# figure with a low, a medium and a high cellularity patch: Otsu mask and whole Grad-CAM map of four models
 def plot_examples(val, cams):
     picks = [val.iloc[(val["y"] - t).abs().argmin()]["name"] for t in [0.05, 0.5, 0.9]]
     fig, ax = plt.subplots(3, 2 + len(FIGURE_MODELS), figsize=(3 * (2 + len(FIGURE_MODELS)), 9))
@@ -85,7 +87,7 @@ def plot_examples(val, cams):
             ax[i, j + 2].imshow(cams[kind][name], cmap="jet", alpha=0.45)
         y = val.loc[val["name"] == name, "y"].values[0]
         ax[i, 0].set_ylabel(f"{name}\ncellularity = {y:.2f}")
-    titles = ["Stain normalized patch", "Otsu mask"] + [f"Grad-CAM (absolute):\n{NICE[k]}" for k in FIGURE_MODELS]
+    titles = ["Stain-normalized patch", "Otsu mask"] + [f"Whole Grad-CAM map:\n{NICE[k]}" for k in FIGURE_MODELS]
     for j, t in enumerate(titles):
         ax[0, j].set_title(t, fontsize=10)
     for a in ax.ravel():
@@ -108,6 +110,7 @@ def main():
     other = {names[order[i]]: names[order[(i + 1) % len(names)]] for i in range(len(names))}
 
     masks = {n: c.load_cached(n)[1] > 0 for n in names}
+    # patches closest to cellularity 0.05, 0.5 and 0.9, kept for the example figure
     picks = [val.iloc[(val["y"] - t).abs().argmin()]["name"] for t in [0.05, 0.5, 0.9]]
     cams_for_figure = {}
     rows = []
@@ -120,7 +123,7 @@ def main():
             mask = masks[name]
             cam = gradcam(gc, model_input(kind, name), mask.shape)
             # standard Grad-CAM keeps only regions that raise the prediction; it is all zero for many
-            # low-cellularity patches, so the absolute map (raise or lower) is also scored on every patch,
+            # low-cellularity patches, so the whole map (absolute value: raise or lower) is also scored on every patch,
             # and the negative map shows where the regions that lower the prediction are
             pos, neg, absolute = np.maximum(cam, 0), np.maximum(-cam, 0), np.abs(cam)
             # the other patch's mask is resized in case patch sizes differ
@@ -139,6 +142,7 @@ def main():
     scores = pd.DataFrame(rows)
     scores.round(4).to_csv(os.path.join(OUT, "gradcam_scores.csv"), index=False)
 
+    # per Grad-CAM version and model: attention in the Otsu mask vs the shuffled mask, paired Wilcoxon test over patches
     summary = []
     for version in ["absolute", "positive", "negative"]:
         for kind in MODELS:
